@@ -1,0 +1,123 @@
+@baseUrl = http://localhost:8080
+
+### ========== KỊCH BẢN 1: ADMIN LOGIN & XEM TẤT CẢ ARTWORK ==========
+
+### 1.1 ROLE_ADMIN login
+# @name adminLogin
+POST {{baseUrl}}/api/gallery/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+### 1.2 ROLE_ADMIN xem toàn bộ artwork (bao gồm unpublished)
+GET {{baseUrl}}/api/gallery/artworks
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### ========== KỊCH BẢN 2: ARTIST LOGIN & XEM PUBLIC + OWN ARTWORK ==========
+
+### 2.1 ROLE_ARTIST (artist1) login
+# @name artistLogin
+POST {{baseUrl}}/api/gallery/auth/login
+Content-Type: application/json
+
+{
+  "username": "artist1",
+  "password": "artist123"
+}
+
+### 2.2 ROLE_ARTIST chi thấy public artwork và tác phẩm của chính mình
+GET {{baseUrl}}/api/gallery/artworks
+Authorization: Bearer {{artistLogin.response.body.accessToken}}
+
+### ========== KỊCH BẢN 3: KHÔNG TRUYỀN ACCESS TOKEN -> 401 ==========
+
+### 3.1 Gọi API mà không có token
+GET {{baseUrl}}/api/gallery/artworks
+
+### ========== KỊCH BẢN 4: LOGOUT & REVOKE TOKEN ==========
+
+### 4.1 Logout (revoke all sessions)
+POST {{baseUrl}}/api/gallery/auth/logout
+Authorization: Bearer {{artistLogin.response.body.accessToken}}
+
+### 4.2 Dùng access token cũ sau logout -> 401 (token đã bị revoke)
+GET {{baseUrl}}/api/gallery/artworks
+Authorization: Bearer {{artistLogin.response.body.accessToken}}
+
+### ========== KỊCH BẢN 5: REFRESH TOKEN ==========
+
+### 5.1 Refresh token - Success case
+# @name refreshTokenSuccess
+POST {{baseUrl}}/api/gallery/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{adminLogin.response.body.refreshToken}}"
+}
+
+### 5.2 Dùng access token mới sau refresh
+GET {{baseUrl}}/api/gallery/artworks
+Authorization: Bearer {{refreshTokenSuccess.response.body.accessToken}}
+
+### ========== KỊCH BẢN 6: INVALID CREDENTIALS ==========
+
+### 6.1 Login với password sai -> 401
+POST {{baseUrl}}/api/gallery/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "wrongpassword"
+}
+
+### ========== KỊCH BẢN 7: INVALID/REVOKED REFRESH TOKEN ==========
+
+### 7.1 Refresh với token không hợp lệ -> 401
+POST {{baseUrl}}/api/gallery/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "invalid_token_12345"
+}
+
+### ========== KỊCH BẢN 8: MALFORMED JWT TOKEN ==========
+
+### 8.1 Gọi API với token không hợp lệ -> 401
+GET {{baseUrl}}/api/gallery/artworks
+Authorization: Bearer invalid.token.format
+
+### ========== KỊCH BẢN 9: SECOND ARTIST VIEW ==========
+
+### 9.1 ROLE_ARTIST (artist2) login
+# @name artist2Login
+POST {{baseUrl}}/api/gallery/auth/login
+Content-Type: application/json
+
+{
+  "username": "artist2",
+  "password": "artist123"
+}
+
+### 9.2 Artist2 should NOT see artist1's private artwork
+GET {{baseUrl}}/api/gallery/artworks
+Authorization: Bearer {{artist2Login.response.body.accessToken}}
+
+### ========== KỊCH BẢN 10: VALIDATION ERROR ==========
+
+### 10.1 Login với missing password -> 400 Bad Request
+POST {{baseUrl}}/api/gallery/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin"
+}
+
+### 10.2 Refresh token với missing refreshToken -> 400 Bad Request
+POST {{baseUrl}}/api/gallery/auth/refresh
+Content-Type: application/json
+
+{
+}
